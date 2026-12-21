@@ -29,6 +29,7 @@ function preloadImage(src, useCors = true) {
 }
 
 async function resolveEmployeeImage(employee) {
+  if (employee.hidePortrait) return null;
   const employeeSrc = employeePhotoUrl(employee);
 
   if (employeeSrc && await preloadImage(employeeSrc)) {
@@ -45,6 +46,13 @@ async function resolveEmployeeImage(employee) {
 }
 
 function applyEmployeeImage(employee, imageData) {
+  elements.photo.hidden = Boolean(employee.hidePortrait);
+  if (employee.hidePortrait) {
+    elements.photo.onerror = null;
+    elements.photo.removeAttribute(`src`);
+    elements.photo.alt = ``;
+    return;
+  }
   const fallback = imageData ?? {
     src: employeePhotoUrl(employee) || DATA.logoUrl,
     isFallback: !employeePhotoUrl(employee)
@@ -140,7 +148,7 @@ async function goToSlide(index) {
     updateSlide(imageData);
 
     try {
-      await elements.photo.decode();
+      if (!elements.photo.hidden) await elements.photo.decode();
     } catch {
       // The onerror fallback in applyEmployeeImage handles failed decoding.
     }
@@ -206,8 +214,10 @@ async function downloadCurrentCard() {
 
   try {
     await document.fonts.ready;
-    if (!elements.photo.complete) await elements.photo.decode();
-    restoreImage = await imageToDataUrl(elements.photo);
+    if (!employee.hidePortrait) {
+      if (!elements.photo.complete) await elements.photo.decode();
+      restoreImage = await imageToDataUrl(elements.photo);
+    }
 
     const exportCard = document.createElement(`article`);
     exportCard.className = `export-card`;
@@ -222,7 +232,7 @@ async function downloadCurrentCard() {
       </div>
       <img src="${DATA.logoUrl}" alt="دار الدواء" style="position:absolute;top:54px;right:54px;width:210px;height:82px;object-fit:contain;object-position:right center;filter:brightness(0) invert(1);z-index:3;">
       <div style="position:relative;z-index:2;color:#f2ce70;font-size:34px;font-weight:800;margin-bottom:42px;">نجوم الإنجاز</div>
-      <img crossorigin="anonymous" src="${elements.photo.src}" alt="${employee.name}" style="position:relative;z-index:2;width:430px;height:430px;border-radius:50%;object-fit:cover;object-position:center top;border:12px solid #fff8e9;box-shadow:0 0 0 8px #d8ad43,0 24px 60px rgba(0,0,0,.28);margin-bottom:52px;">
+      ${employee.hidePortrait ? `` : `<img crossorigin="anonymous" src="${elements.photo.src}" alt="${employee.name}" style="position:relative;z-index:2;width:430px;height:430px;border-radius:50%;object-fit:cover;object-position:center top;border:12px solid #fff8e9;box-shadow:0 0 0 8px #d8ad43,0 24px 60px rgba(0,0,0,.28);margin-bottom:52px;">`}
       <h2 style="position:relative;z-index:2;font-size:58px;line-height:1.35;margin:0 0 24px;">${employee.name}</h2>
       <div style="position:relative;z-index:2;font-size:28px;color:#4cb6a9;margin-bottom:30px;">${employee.department}</div>
       <div style="position:relative;z-index:2;font-size:28px;font-weight:800;color:#6a4b05;background:#f2ce70;border-radius:999px;padding:20px 48px;">${DATA.badges[currentIndex % DATA.badges.length]}</div>
