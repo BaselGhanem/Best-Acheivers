@@ -37,7 +37,8 @@ const APP_DATA = {
     `تفكير مبتكر`
   ],
 
-      { name: `أحمد نبيل عيسى الخضيرات`, department: `عمليات الجودة`, photoFile: `4120.png` },
+  employees: [
+    { name: `أحمد نبيل عيسى الخضيرات`, department: `عمليات الجودة`, photoFile: `4120.png` },
     { name: `إبراهيم احمد محمد الحايك`, department: `عمليات الجودة`, photoFile: `3887.png` },
     { name: `احمد طه محمود عوده`, department: `عمليات الجودة`, photoFile: `3436.png` },
     { name: `اصيل صايل احمد المساعفه`, department: `الإنتاج`, photoFile: `3921.png` },
