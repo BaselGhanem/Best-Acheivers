@@ -15,7 +15,8 @@ function employeeOriginalPhotoUrl(employee) {
 function employeePhotoUrl(employee) {
   const original = employeeOriginalPhotoUrl(employee);
   if (!original || !employee.photoFile?.toLowerCase().endsWith(`.png`)) return original;
-  return `${DATA.photoBaseUrl}${employee.photoFile.slice(0, -4)}.webp`;
+  const revision = DATA.portraitRevision ? `?v=${encodeURIComponent(DATA.portraitRevision)}` : ``;
+  return `${DATA.photoBaseUrl}${employee.photoFile.slice(0, -4)}.webp${revision}`;
 }
 
 function preloadImage(src, useCors = true) {
