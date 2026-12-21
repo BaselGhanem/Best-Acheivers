@@ -1,50 +1,100 @@
-name: Optimize employee portraits (PNG to transparent WebP)
-
+name: Publish employee slideshow with transparent portraits
 on:
-  workflow_dispatch:
   push:
     branches: [main]
-    paths:
-      - "Mar/*.png"
-      - "Mar/**/*.png"
-      - "data.js"
-      - "tools/optimize_images.py"
-      - ".github/workflows/optimize-employee-images.yml"
+  workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
-  group: optimize-employee-portraits
+  group: best-achievers-pages
   cancel-in-progress: false
 
 jobs:
-  optimize:
-    if: github.actor != 'github-actions[bot]'
+  build:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 20
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
         with:
-          persist-credentials: true
-      - name: Install Python
-        uses: actions/setup-python@v5
+          persist-credentials: false
+      - uses: actions/setup-node@v4
         with:
-          python-version: "3.11"
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
           cache: pip
           cache-dependency-path: tools/requirements-images.txt
-      - name: Install image processing
-        run: python -m pip install -r tools/requirements-images.txt
-      - name: Remove backgrounds and create WebP
-        run: python tools/optimize_images.py
-      - name: Publish optimized files
+      - name: Validate employee data
         run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -- "Mar/*.webp"
-          if ! git diff --cached --quiet; then
-            git commit -m "Generate optimized transparent WebP employee portraits"
-            git pull --rebase origin main
-            git push origin HEAD:main
-          fi
+          node --check scripts.js
+          node <<'NODE'
+          const fs = require('node:fs');
+          const vm = require('node:vm');
+          const context = { window: {} };
+          vm.runInNewContext(fs.readFileSync('data.js', 'utf8'), context);
+          const list = context.window.APP_DATA?.employees;
+          if (!Array.isArray(list) || !list.length) throw new Error('Employee list is empty or invalid');
+          const photos = [];
+          for (const employee of list) {
+            if (!employee?.name?.trim() || !employee?.department?.trim()) throw new Error('Incomplete employee entry');
+            if (employee.hidePortrait === true) continue;
+            if (!/^[A-Za-z0-9_-]+\.png$/.test(employee.photoFile ?? '')) throw new Error('Invalid portrait filename');
+            if (!fs.existsSync('Mar/' + employee.photoFile)) throw new Error('Missing portrait: ' + employee.photoFile);
+            photos.push(employee.photoFile);
+          }
+          fs.writeFileSync('/tmp/best-achievers-portraits.json', JSON.stringify([...new Set(photos)]));
+          NODE
+      - name: Install portrait processing engine
+        run: python -m pip install -r tools/requirements-images.txt
+      - name: Build and verify transparent portraits
+        run: |
+          python -c "import json; from pathlib import Path; paths=json.loads(Path('/tmp/best-achievers-portraits.json').read_text()); [(Path('Mar') / name).with_suffix('.webp').unlink(missing_ok=True) for name in paths]"
+          python tools/optimize_images.py
+          python <<'PY'
+          import json
+          from pathlib import Path
+          from PIL import Image
+          photos = json.loads(Path('/tmp/best-achievers-portraits.json').read_text())
+          for filename in photos:
+              path = (Path('Mar') / filename).with_suffix('.webp')
+              with Image.open(path) as image:
+                  alpha = image.convert('RGBA').getchannel('A')
+                  if alpha.getextrema()[0] >= 250 or alpha.getextrema()[1] == 0:
+                      raise RuntimeError(f'Expected transparent portrait: {path}')
+          print(f'Verified {len(photos)} transparent portraits')
+          PY
+      - name: Prepare static site with versioned assets
+        run: |
+          mkdir _site
+          cp index.html data.js scripts.js styles.css _site/
+          cp -R assets Mar _site/
+          python <<'PY'
+          import os, re
+          from pathlib import Path
+          revision = os.environ['GITHUB_SHA'][:12]
+          index = Path('_site/index.html')
+          page = index.read_text(encoding='utf-8')
+          page = re.sub(r'((?:data\.js|scripts\.js|styles\.css)\?v=)[^"]+', lambda m: m[1] + revision, page)
+          index.write_text(page, encoding='utf-8')
+          data = Path('_site/data.js')
+          data.write_text(data.read_text(encoding='utf-8') + '\nwindow.APP_DATA.portraitRevision = ' + repr(revision) + ';\n', encoding='utf-8')
+          PY
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy verified build
+        id: deployment
+        uses: actions/deploy-pages@v4
