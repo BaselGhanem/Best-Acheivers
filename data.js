@@ -47,7 +47,7 @@ const APP_DATA = {
     { name: `بدر نهار سالم البراري`, department: `الإنتاج`, photoFile: `2284.png` },
     { name: `بدر هاشم فضيل المساعفة`, department: `الإنتاج`, photoFile: `1844.png` },
     { name: `ديما جاسر محمد مصطفى`, department: `البحث والتطوير`, photoFile: `2824.png` },
-    { name: `رزان مصطفى عبد الفتاح البسومي`, department: `عمليات الجودة`, photoFile: `4232.png` },
+    { name: `رزان مصطفى عبد الفتاح البسومي`, department: `عمليات الجودة`, hidePortrait: true },
     { name: `رقية علي عبد الصمد المساعفة`, department: `الإنتاج`, photoFile: `4192.png` },
     { name: `رناد رائد ممدوح العوران`, department: `عمليات الجودة`, photoFile: `3517.png` },
     { name: `روان عيسى سليمان المساعفه`, department: `الإنتاج`, photoFile: `3084.png` },
