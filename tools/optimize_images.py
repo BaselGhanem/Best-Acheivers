@@ -46,10 +46,6 @@ def convert(filename: str, session: object | None, quality: int) -> tuple[bool, 
             # Keep the full photo dimensions, avoiding unwanted crop or upscale.
             image.save(output, format="WEBP", quality=quality, method=6, exact=True)
         src_bytes, out_bytes = source.stat().st_size, output.stat().st_size
-        if out_bytes >= src_bytes:
-            print(f"INFO: WebP not smaller; retain PNG: {filename} ({src_bytes} -> {out_bytes})")
-            output.unlink(missing_ok=True)
-            return False, src_bytes, out_bytes
         print(f"OK {filename} -> {output.name}: {src_bytes:,} -> {out_bytes:,} bytes")
         return True, src_bytes, out_bytes
     except Exception as exc:
